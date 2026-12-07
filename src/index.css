@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    height: 100%;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100%;
+    background-color: #E9EDF0;
+    color: #17212B;
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Tactile mechanical switch keys for multi-touch mobile & desktop */
+.mech-key {
+  border: 2px solid #17212B;
+  border-bottom-width: 6px;
+  border-radius: 12px;
+  background-color: #F8FAFB;
+  color: #17212B;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transition: transform 60ms cubic-bezier(0.16, 1, 0.3, 1), background-color 60ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mech-key:hover:not(:disabled):not(.mech-key-pressed) {
+  background-color: #FFFFFF;
+}
+
+.mech-key.mech-key-pressed {
+  background-color: #F4B400;
+  transform: translateY(4px);
+  border-bottom-width: 2px;
+  margin-bottom: 4px;
+}
+
+.mech-key:disabled {
+  cursor: not-allowed;
+  color: #8D98A4;
+  border-color: #8D98A4;
+  background-color: #EDF0F3;
+}
+
+/* Latching LED switch */
+.mech-switch {
+  border: 2px solid #17212B;
+  border-bottom-width: 6px;
+  border-radius: 12px;
+  background-color: #F8FAFB;
+  color: #17212B;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mech-switch:hover:not(:disabled):not(.mech-switch-on) {
+  background-color: #FFFFFF;
+}
+
+.mech-switch.mech-switch-on {
+  background-color: #17212B;
+  color: #F8FAFB;
+}
+
+.mech-switch:disabled {
+  cursor: not-allowed;
+  color: #8D98A4;
+  border-color: #8D98A4;
+  background-color: #EDF0F3;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

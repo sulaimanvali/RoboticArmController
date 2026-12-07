@@ -1,0 +1,8 @@
+{
+  "name": "Robotic Arm Controller",
+  "description": "Android-ready WebUSB controller for the OWI-535 robotic arm with tactile multi-touch controls, live articulated schematic, and sequence recorder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

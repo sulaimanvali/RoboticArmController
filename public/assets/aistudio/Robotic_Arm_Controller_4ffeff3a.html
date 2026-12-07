@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robotic Arm Controller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #E9EDF0;
+    --panel: #F8FAFB;
+    --ink: #17212B;
+    --muted: #5A6775;
+    --steel: #9AA6B2;
+    --line: #C5CED6;
+    --signal: #F4B400;
+    --signal-deep: #B88700;
+    --danger: #B3321F;
+    --ok: #2F7D4F;
+    --key-edge: #0E151C;
+    box-sizing: border-box;
+  }
+  *, *::before, *::after { box-sizing: inherit; }
+  html { height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Archivo", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---------- header ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 14px clamp(16px, 4vw, 40px);
+    background: var(--ink);
+    color: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-stretch: 115%;
+    letter-spacing: 0.01em;
+    margin-right: auto;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    color: #C9D2DB;
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #6B7785;
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.08);
+  }
+  .status.on .dot { background: #5BD08A; box-shadow: 0 0 0 3px rgba(91,208,138,0.25); }
+  #connect {
+    font: inherit;
+    font-weight: 700;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--signal);
+    color: var(--ink);
+    cursor: pointer;
+    min-width: 130px;
+  }
+  #connect:hover { background: #FFC51F; }
+  #connect.connected { background: transparent; color: var(--panel); box-shadow: inset 0 0 0 2px #53606E; }
+  #connect.connected:hover { box-shadow: inset 0 0 0 2px var(--panel); }
+
+  /* ---------- layout ---------- */
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(20px, 4vw, 48px);
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: clamp(18px, 4vw, 40px);
+    align-items: start;
+  }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+
+  .figure {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px;
+  }
+  .figure svg { display: block; width: 100%; height: auto; }
+
+  /* ---------- arm illustration ---------- */
+  .part .outline { fill: var(--ink); stroke: var(--ink); }
+  .part .fillc   { fill: var(--steel); stroke: var(--steel); transition: fill .08s, stroke .08s; }
+  .part.active .fillc { fill: var(--signal); stroke: var(--signal); }
+  .part.dark .fillc { fill: #3A4756; stroke: #3A4756; }
+  .part.dark.active .fillc { fill: var(--signal); stroke: var(--signal); }
+  .tag { font-size: 13px; font-weight: 600; fill: var(--muted); font-family: inherit; }
+  .tag.on-dark { fill: var(--panel); }
+  .swing { fill: none; stroke: var(--steel); stroke-width: 3; stroke-linecap: round; transition: stroke .08s; }
+  .swing-head { fill: var(--steel); transition: fill .08s; }
+  #part-base.active .swing { stroke: var(--signal-deep); }
+  #part-base.active .swing-head { fill: var(--signal-deep); }
+  .led-glow { fill: #BFDCFF; opacity: 0; transition: opacity .08s; }
+  #part-led.active .led-glow { opacity: .85; }
+  #part-led .led-core { fill: #6B7785; transition: fill .08s; }
+  #part-led.active .led-core { fill: #fff; }
+  .shadow { fill: rgba(23,33,43,0.12); }
+  .part.active .tag.on-dark { fill: var(--ink); }
+
+  /* direction arrows: shown only while a motor is running */
+  .dir { opacity: 0; transition: opacity .08s; pointer-events: none; }
+  .dir.show { opacity: 1; }
+  .dir path { fill: none; stroke: var(--ink); stroke-width: 4.5; stroke-linecap: round; marker-end: url(#dirhead); }
+  .dir-head { fill: var(--ink); }
+
+  /* ---------- controls ---------- */
+  .controls {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr 1fr;
+    gap: 12px 12px;
+    align-items: center;
+  }
+  .controls .joint { font-weight: 700; }
+  .key {
+    font: inherit;
+    font-weight: 700;
+    font-size: 1.05rem;
+    min-height: 58px;
+    padding: 8px 12px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 2px solid var(--ink);
+    border-bottom-width: 6px;
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    transition: transform .05s, background .05s;
+  }
+  .key.wide { grid-column: span 2; }
+  .key:hover:not(:disabled) { background: #fff; }
+  .key.pressed {
+    background: var(--signal);
+    transform: translateY(4px);
+    border-bottom-width: 2px;
+    margin-bottom: 4px;
+  }
+  .key:disabled { cursor: not-allowed; color: #8D98A4; border-color: #8D98A4; background: #EDF0F3; }
+
+  /* ---------- LED toggle switch ---------- */
+  .key.switch {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    padding: 6px 16px 6px 10px;
+  }
+  .switch .bulb { width: 46px; height: 46px; flex: none; overflow: visible; }
+  .bulb .glass { fill: #E3E8EC; stroke: #8D98A4; stroke-width: 2.2; stroke-linejoin: round; transition: fill .15s, stroke .15s; }
+  .bulb .cap { fill: #8D98A4; transition: fill .15s; }
+  .bulb .fil { fill: none; stroke: #8D98A4; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s; }
+  .bulb .halo { fill: url(#ledglow); opacity: 0; transition: opacity .2s; }
+  .bulb .rays { stroke: #fff; stroke-width: 2.6; stroke-linecap: round; opacity: 0; transition: opacity .2s; }
+  .sw-text { display: flex; flex-direction: column; line-height: 1.15; margin-right: auto; }
+  .sw-name { font-weight: 700; font-size: 1.05rem; }
+  .sw-state { font-size: 0.8rem; font-weight: 600; color: var(--muted); transition: color .15s; }
+  .track {
+    position: relative;
+    flex: none;
+    width: 56px; height: 30px;
+    border-radius: 15px;
+    background: #C5CED6;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.25);
+    transition: background .15s;
+  }
+  .knob {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    transition: transform .15s, background .15s;
+  }
+  .key.switch.pressed,
+  .key.switch.pressed:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--panel);
+    transform: none;
+    margin-bottom: 0;
+    border-bottom-width: 6px;
+  }
+  .switch.pressed .sw-state { color: #C9D2DB; }
+  .switch.pressed .glass { fill: #fff; stroke: #fff; }
+  .switch.pressed .cap { fill: #C5CED6; }
+  .switch.pressed .fil { stroke: #C98F00; }
+  .switch.pressed .halo, .switch.pressed .rays { opacity: 1; }
+  .switch.pressed .track { background: #fff; }
+  .switch.pressed .knob { transform: translateX(26px); background: var(--ink); }
+  .key:focus-visible, #connect:focus-visible, .stop:focus-visible, summary:focus-visible {
+    outline: 3px solid #2D6CDF;
+    outline-offset: 3px;
+  }
+
+  .stop {
+    font: inherit;
+    font-weight: 700;
+    margin-top: 22px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 2px solid var(--danger);
+    background: transparent;
+    color: var(--danger);
+    cursor: pointer;
+  }
+  .stop:hover:not(:disabled) { background: var(--danger); color: #fff; }
+  .stop:disabled { opacity: .4; cursor: not-allowed; }
+
+  .readout {
+    margin-top: 18px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .readout b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  #message {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #FBE9E5;
+    border: 1px solid #E3B3A9;
+    color: #6E1D10;
+    font-size: 0.92rem;
+  }
+  #message[hidden] { display: none; }
+
+  .note {
+    margin-top: 22px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    max-width: 60ch;
+  }
+  details { margin-top: 14px; font-size: 0.9rem; color: var(--muted); max-width: 60ch; }
+  summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  details p { margin: 8px 0; }
+  code { background: #DCE2E7; padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Robotic Arm Controller</h1>
+  <div class="status" id="status"><span class="dot"></span><span id="status-text">Not connected</span></div>
+  <button id="connect" type="button">Connect</button>
+</header>
+
+<main>
+  <section class="figure" aria-label="Robotic arm">
+    <svg viewBox="0 0 420 440" role="img" aria-label="Side view of the robotic arm. The joint you are moving is highlighted.">
+      <defs>
+        <marker id="arrowhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="swing-head" />
+        </marker>
+        <marker id="dirhead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto">
+          <path class="dir-head" d="M0 0 L10 5 L0 10 z" />
+        </marker>
+      </defs>
+
+      <ellipse class="shadow" cx="210" cy="426" rx="180" ry="9" />
+
+      <!-- base + turret -->
+      <g id="part-base" class="part dark">
+        <rect class="outline" x="66" y="374" width="288" height="44" rx="12" />
+        <rect class="outline" x="126" y="332" width="158" height="52" rx="9" />
+        <rect class="fillc" x="70" y="378" width="280" height="36" rx="10" />
+        <rect class="fillc" x="130" y="336" width="150" height="46" rx="7" />
+        <path class="swing" d="M84 366 Q210 326 336 366" />
+        <text class="tag on-dark" x="82" y="401">Base</text>
+      </g>
+
+      <!-- shoulder: lower arm -->
+      <g id="part-shoulder" class="part">
+        <line class="outline" x1="205" y1="335" x2="150" y2="195" stroke-width="36" stroke-linecap="round" />
+        <circle class="outline" cx="205" cy="335" r="29" />
+        <line class="fillc" x1="205" y1="335" x2="150" y2="195" stroke-width="30" stroke-linecap="round" />
+        <circle class="fillc" cx="205" cy="335" r="25" />
+        <circle cx="205" cy="335" r="7" fill="#17212B" />
+        <text class="tag" x="228" y="300">Shoulder</text>
+      </g>
+
+      <!-- elbow: forearm -->
+      <g id="part-elbow" class="part">
+        <line class="outline" x1="150" y1="195" x2="275" y2="120" stroke-width="28" stroke-linecap="round" />
+        <circle class="outline" cx="150" cy="195" r="24" />
+        <line class="fillc" x1="150" y1="195" x2="275" y2="120" stroke-width="22" stroke-linecap="round" />
+        <circle class="fillc" cx="150" cy="195" r="20" />
+        <circle cx="150" cy="195" r="6" fill="#17212B" />
+        <text class="tag" x="118" y="168" text-anchor="end">Elbow</text>
+      </g>
+
+      <!-- wrist: hand -->
+      <g id="part-wrist" class="part">
+        <line class="outline" x1="275" y1="120" x2="322" y2="102" stroke-width="22" stroke-linecap="round" />
+        <circle class="outline" cx="275" cy="120" r="18" />
+        <line class="fillc" x1="275" y1="120" x2="322" y2="102" stroke-width="16" stroke-linecap="round" />
+        <circle class="fillc" cx="275" cy="120" r="14" />
+        <circle cx="275" cy="120" r="5" fill="#17212B" />
+        <text class="tag" x="262" y="92" text-anchor="middle">Wrist</text>
+      </g>
+
+      <!-- grip: fingers -->
+      <g id="part-grip" class="part">
+        <line class="outline" x1="322" y1="102" x2="362" y2="72" stroke-width="13" stroke-linecap="round" />
+        <line class="outline" x1="322" y1="102" x2="366" y2="118" stroke-width="13" stroke-linecap="round" />
+        <line class="fillc" x1="322" y1="102" x2="362" y2="72" stroke-width="7" stroke-linecap="round" />
+        <line class="fillc" x1="322" y1="102" x2="366" y2="118" stroke-width="7" stroke-linecap="round" />
+        <text class="tag" x="378" y="98">Grip</text>
+      </g>
+
+      <!-- LED -->
+      <g id="part-led" class="part">
+        <circle class="led-glow" cx="318" cy="90" r="16" />
+        <circle class="led-core" cx="318" cy="90" r="5" stroke="#17212B" stroke-width="2" />
+      </g>
+      <!-- direction arrows (visible only while a button is held) -->
+      <g id="arr-base-left" class="dir"><path d="M292 396 L148 396" /></g>
+      <g id="arr-base-right" class="dir"><path d="M148 396 L292 396" /></g>
+      <g id="arr-shoulder-fwd" class="dir"><path d="M170.9 246.3 A95 95 0 0 1 234.4 244.7" /></g>
+      <g id="arr-shoulder-back" class="dir"><path d="M170.9 246.3 A95 95 0 0 0 122.7 287.5" /></g>
+      <g id="arr-elbow-up" class="dir"><path d="M222.9 151.2 A85 85 0 0 0 179.1 115.1" /></g>
+      <g id="arr-elbow-down" class="dir"><path d="M222.9 151.2 A85 85 0 0 1 234.2 206.8" /></g>
+      <g id="arr-wrist-up" class="dir"><path d="M312.3 105.7 A40 40 0 0 0 295 85.4" /></g>
+      <g id="arr-wrist-down" class="dir"><path d="M312.3 105.7 A40 40 0 0 1 312.6 133.7" /></g>
+      <g id="arr-grip-open" class="dir"><path d="M368 76 L356 58" /><path d="M372 114 L365 134" /></g>
+      <g id="arr-grip-close" class="dir"><path d="M356 58 L368 76" /><path d="M365 134 L372 114" /></g>
+    </svg>
+  </section>
+
+  <section aria-label="Controls">
+    <div class="controls" id="controls"></div>
+
+    <button class="stop" id="stop" type="button" disabled>Stop all motors</button>
+
+    <div class="readout">
+      <span>Last packet sent: <b id="packet">&ndash;</b></span>
+      <span>Hold a button to move; release to stop. The LED button toggles on and off.</span>
+    </div>
+
+    <div id="message" role="alert" hidden></div>
+
+    <p class="note">
+      The arm has no limit sensors. Release the button before a joint reaches its end, as a clicking
+      gearbox means it has run out of travel and the gears are being stressed.
+    </p>
+
+    <details>
+      <summary>Can’t connect?</summary>
+      <p>WebUSB works in Chrome, Edge and Opera on desktop, and in Chrome on Android. Firefox and Safari don’t support it.</p>
+      <p>The page must be opened from <code>https://</code> or <code>http://localhost</code>. Close any other program that uses the arm.</p>
+      <p><b>Windows:</b> the arm needs the WinUSB driver. Install it with a tool such as Zadig (select the OWI-535 device, choose WinUSB).</p>
+      <p><b>Linux:</b> add a udev rule such as <code>SUBSYSTEM=="usb", ATTR{idVendor}=="1267", MODE="0666"</code>, then replug the arm.</p>
+    </details>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // OWI-535 / Maplin OWI-235 identifiers
+  const VENDOR_ID = 0x1267;
+  const SETUP = { requestType: 'vendor', recipient: 'device', request: 0x06, value: 0x0100, index: 0x0000 };
+
+  // Byte0: arm, Byte1: base, Byte2: LED
+  const CONTROLS = [
+    { part: 'part-led',      name: 'Light',    keys: [
+      { label: 'LED',     byte: 2, mask: 0x01, wide: true, toggle: true } ] },
+    { part: 'part-grip',     name: 'Grip',     keys: [
+      { label: 'Open',    byte: 0, mask: 0x02, arrow: 'arr-grip-open' },
+      { label: 'Close',   byte: 0, mask: 0x01, arrow: 'arr-grip-close' } ] },
+    { part: 'part-wrist',    name: 'Wrist',    keys: [
+      { label: 'Up',      byte: 0, mask: 0x04, arrow: 'arr-wrist-up' },
+      { label: 'Down',    byte: 0, mask: 0x08, arrow: 'arr-wrist-down' } ] },
+    { part: 'part-elbow',    name: 'Elbow',    keys: [
+      { label: 'Up',      byte: 0, mask: 0x10, arrow: 'arr-elbow-up' },
+      { label: 'Down',    byte: 0, mask: 0x20, arrow: 'arr-elbow-down' } ] },
+    { part: 'part-shoulder', name: 'Shoulder', keys: [
+      { label: 'Back',    byte: 0, mask: 0x40, arrow: 'arr-shoulder-back' },
+      { label: 'Forward', byte: 0, mask: 0x80, arrow: 'arr-shoulder-fwd' } ] },
+    { part: 'part-base',     name: 'Base',     keys: [
+      { label: 'Left',    byte: 1, mask: 0x02, arrow: 'arr-base-left' },
+      { label: 'Right',   byte: 1, mask: 0x01, arrow: 'arr-base-right' } ] },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const connectBtn = $('connect');
+  const statusEl = $('status');
+  const statusText = $('status-text');
+  const packetEl = $('packet');
+  const messageEl = $('message');
+  const stopBtn = $('stop');
+
+  const state = new Uint8Array(3);       // current motor/LED bits
+  const held = new Set();                // buttons currently held down
+  let device = null;
+  let queue = Promise.resolve();         // keeps packets in order
+
+  /* ---------- build the button grid ---------- */
+  const controlsEl = $('controls');
+  const allKeys = [];
+  for (const group of CONTROLS) {
+    const label = document.createElement('div');
+    label.className = 'joint';
+    label.textContent = group.name;
+    controlsEl.appendChild(label);
+
+    const made = group.keys.map((k) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'key' + (k.wide ? ' wide' : '');
+      if (k.toggle) {
+        b.classList.add('switch');
+        b.setAttribute('aria-label', k.label);
+        b.innerHTML =
+          '<svg class="bulb" viewBox="0 0 56 56" aria-hidden="true">' +
+            '<defs><radialGradient id="ledglow"><stop offset="0" stop-color="#fff" stop-opacity="0.9"/>' +
+            '<stop offset="0.55" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
+            '<circle class="halo" cx="28" cy="26" r="27"/>' +
+            '<g class="rays"><line x1="28" y1="9" x2="28" y2="3"/><line x1="40" y1="14" x2="44.5" y2="9.5"/>' +
+            '<line x1="16" y1="14" x2="11.5" y2="9.5"/><line x1="45" y1="26" x2="51" y2="26"/><line x1="11" y1="26" x2="5" y2="26"/></g>' +
+            '<path class="glass" d="M28 12a14 14 0 0 0-8 25.5V41h16v-3.5A14 14 0 0 0 28 12z"/>' +
+            '<path class="fil" d="M24 37l2-8 2 4 2-4 2 8"/>' +
+            '<rect class="cap" x="21" y="43" width="14" height="3.5" rx="1.75"/>' +
+          '</svg>' +
+          '<span class="sw-text"><span class="sw-name">' + k.label + '</span><span class="sw-state">Off</span></span>' +
+          '<span class="track"><span class="knob"></span></span>';
+      } else {
+        b.textContent = k.label;
+      }
+      b.disabled = true;
+      b.dataset.byte = k.byte;
+      b.dataset.mask = k.mask;
+      b.dataset.part = group.part;
+      if (k.arrow) b.dataset.arrow = k.arrow;
+      if (k.toggle) b.dataset.toggle = '1';
+      b.setAttribute('aria-pressed', 'false');
+      controlsEl.appendChild(b);
+      allKeys.push(b);
+      return b;
+    });
+    if (made.length === 2) { made[0]._opposite = made[1]; made[1]._opposite = made[0]; }
+  }
+
+  /* ---------- USB ---------- */
+  function hex() {
+    return Array.from(state, (v) => v.toString(16).padStart(2, '0')).join(' ');
+  }
+
+  function send() {
+    if (!device) return;
+    const data = state.slice();
+    queue = queue
+      .then(() => device && device.controlTransferOut(SETUP, data))
+      .then((res) => {
+        if (res && res.status !== 'ok') throw new Error('Transfer status: ' + res.status);
+        packetEl.textContent = Array.from(data, (v) => v.toString(16).padStart(2, '0')).join(' ');
+      })
+      .catch(handleError);
+  }
+
+  function setBit(btn, on) {
+    const i = +btn.dataset.byte, m = +btn.dataset.mask;
+    if (on) state[i] |= m; else state[i] &= ~m;
+  }
+
+  // Button look, highlighted part and direction arrow all follow the same on/off state
+  function showFeedback(btn, on) {
+    btn.classList.toggle('pressed', on);
+    btn.setAttribute('aria-pressed', String(on));
+    $(btn.dataset.part).classList.toggle('active', on);
+    if (btn.dataset.arrow) $(btn.dataset.arrow).classList.toggle('show', on);
+    const stateLabel = btn.querySelector('.sw-state');
+    if (stateLabel) stateLabel.textContent = on ? 'On' : 'Off';
+  }
+
+  function press(btn) {
+    if (!device) return;
+    if (btn.dataset.toggle) {                 // latching control (LED): each press flips it
+      const on = !(state[+btn.dataset.byte] & +btn.dataset.mask);
+      setBit(btn, on);
+      showFeedback(btn, on);
+      send();
+      return;
+    }
+    if (held.has(btn)) return;
+    if (btn._opposite && held.has(btn._opposite)) return;   // never drive a motor both ways
+    held.add(btn);
+    setBit(btn, true);
+    showFeedback(btn, true);
+    send();
+  }
+
+  function release(btn) {
+    if (!held.delete(btn)) return;            // toggles are never held, so releasing them does nothing
+    setBit(btn, false);
+    showFeedback(btn, false);
+    send();
+  }
+
+  function resetToggles() {
+    for (const b of allKeys) {
+      if (b.dataset.toggle) { setBit(b, false); showFeedback(b, false); }
+    }
+  }
+
+  // Stops every motor. Pass true to switch the LED off as well.
+  function stopAll(everything) {
+    for (const btn of Array.from(held)) {
+      held.delete(btn);
+      showFeedback(btn, false);
+    }
+    state[0] = 0;
+    state[1] = 0;
+    if (everything === true) resetToggles();
+    send();
+  }
+
+  /* ---------- pointer + keyboard input ---------- */
+  for (const btn of allKeys) {
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button > 0) return;
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      press(btn);
+    });
+    const up = () => release(btn);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    btn.addEventListener('keydown', (e) => {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(btn); }
+    });
+    btn.addEventListener('keyup', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); release(btn); }
+    });
+    btn.addEventListener('blur', up);
+  }
+
+  stopBtn.addEventListener('click', stopAll);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') stopAll(); });
+  window.addEventListener('blur', stopAll);
+  window.addEventListener('pagehide', () => stopAll(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
+
+  /* ---------- connection handling ---------- */
+  function showMessage(text) {
+    messageEl.textContent = text;
+    messageEl.hidden = !text;
+  }
+
+  function setConnected(on) {
+    statusEl.classList.toggle('on', on);
+    statusText.textContent = on
+      ? (device && device.productName ? device.productName : 'Connected')
+      : 'Not connected';
+    connectBtn.textContent = on ? 'Disconnect' : 'Connect';
+    connectBtn.classList.toggle('connected', on);
+    stopBtn.disabled = !on;
+    for (const b of allKeys) b.disabled = !on;
+    if (!on) resetToggles();
+    if (!on) packetEl.textContent = '\u2013';
+  }
+
+  async function openDevice(d) {
+    await d.open();
+    if (d.configuration === null) await d.selectConfiguration(1);
+    try { await d.claimInterface(0); } catch (err) { console.warn('claimInterface failed:', err); }
+    device = d;
+    state.fill(0);
+    setConnected(true);
+    send();                       // make sure everything starts stopped
+    showMessage('');
+  }
+
+  async function connect() {
+    showMessage('');
+    if (!('usb' in navigator)) {
+      showMessage('This browser doesn’t support WebUSB. Use Chrome, Edge or Opera on desktop, or Chrome on Android.');
+      return;
+    }
+    try {
+      const d = await navigator.usb.requestDevice({ filters: [{ vendorId: VENDOR_ID }] });
+      await openDevice(d);
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') return;   // person closed the picker
+      device = null;
+      setConnected(false);
+      handleError(err);
+    }
+  }
+
+  async function disconnect() {
+    stopAll(true);
+    const d = device;
+    try { await queue; } catch (_) {}
+    device = null;
+    setConnected(false);
+    if (d) { try { await d.close(); } catch (_) {} }
+  }
+
+  function handleError(err) {
+    console.error(err);
+    const name = err && err.name;
+    if (name === 'NetworkError' && /disconnected/i.test(err.message || '')) {
+      device = null; setConnected(false);
+      showMessage('The arm was unplugged. Plug it back in and press Connect.');
+    } else if (name === 'SecurityError') {
+      showMessage('The browser blocked access to the arm. Open this page from https:// or http://localhost and try again.');
+    } else if (name === 'NetworkError' || name === 'InvalidStateError') {
+      showMessage('Couldn’t talk to the arm. Close any other program using it. On Windows, install the WinUSB driver (see “Can’t connect?” below).');
+    } else {
+      showMessage('USB error: ' + ((err && err.message) || err));
+    }
+  }
+
+  connectBtn.addEventListener('click', () => (device ? disconnect() : connect()));
+
+  if ('usb' in navigator) {
+    navigator.usb.addEventListener('disconnect', (e) => {
+      if (e.device === device) {
+        stopAll();
+        device = null;
+        setConnected(false);
+        showMessage('The arm was unplugged. Plug it back in and press Connect.');
+      }
+    });
+    // Reconnect quietly to an arm this page has been allowed to use before
+    navigator.usb.getDevices().then((list) => {
+      const known = list.find((d) => d.vendorId === VENDOR_ID);
+      if (known) return openDevice(known);
+    }).catch(() => {});
+  } else {
+    showMessage('This browser doesn’t support WebUSB. Use Chrome, Edge or Opera on desktop, or Chrome on Android.');
+  }
+})();
+</script>
+</body>
+</html>
