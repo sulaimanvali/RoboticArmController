@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Gamepad2, ListVideo, SlidersHorizontal, X } from 'lucide-react';
+import { Bot, Gamepad2, ListVideo, SlidersHorizontal, X } from 'lucide-react';
 import { ArmSchematic } from './components/ArmSchematic';
 import { ControlPad } from './components/ControlPad';
+import { HardwarePanel } from './components/HardwarePanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SequencesPanel } from './components/SequencesPanel';
@@ -50,6 +51,17 @@ export default function App() {
             }`}
           >
             Sequences
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('hardware')}
+            className={`py-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2 ${
+              activeTab === 'hardware'
+                ? 'text-[#F4B400] border-[#F4B400]'
+                : 'text-[#C9D2DB] border-transparent hover:text-white'
+            }`}
+          >
+            Arm & USB
           </button>
           <button
             type="button"
@@ -245,6 +257,17 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'hardware' && (
+          <section aria-label="OWI-535 hardware overview">
+            <HardwarePanel
+              mode={arm.mode}
+              onConnectUsb={arm.connectUsb}
+              onOpenControls={() => setActiveTab('control')}
+              onOpenSetup={() => setActiveTab('setup')}
+            />
+          </section>
+        )}
+
         {activeTab === 'setup' && (
           <div className="max-w-3xl mx-auto">
             <SetupPanel
@@ -272,7 +295,7 @@ export default function App() {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F8FAFB]/95 backdrop-blur-md border-t border-[#C5CED6] pb-safe"
       >
-        <div className="grid grid-cols-3 h-14 items-center">
+        <div className="grid grid-cols-4 h-14 items-center">
           <button
             type="button"
             onClick={() => setActiveTab('control')}
@@ -281,10 +304,10 @@ export default function App() {
             }`}
           >
             {activeTab === 'control' && (
-              <span className="absolute top-0 left-6 right-6 h-[3px] bg-[#F4B400] rounded-b" />
+              <span className="absolute top-0 left-4 right-4 h-[3px] bg-[#F4B400] rounded-b" />
             )}
             <Gamepad2 className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] tracking-tight">Controls</span>
+            <span className="text-[11px] tracking-tight whitespace-nowrap">Controls</span>
           </button>
 
           <button
@@ -295,10 +318,24 @@ export default function App() {
             }`}
           >
             {activeTab === 'sequences' && (
-              <span className="absolute top-0 left-6 right-6 h-[3px] bg-[#F4B400] rounded-b" />
+              <span className="absolute top-0 left-4 right-4 h-[3px] bg-[#F4B400] rounded-b" />
             )}
             <ListVideo className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] tracking-tight">Sequences</span>
+            <span className="text-[11px] tracking-tight whitespace-nowrap">Sequences</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('hardware')}
+            className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              activeTab === 'hardware' ? 'text-[#17212B] font-bold' : 'text-[#5A6775] font-medium'
+            }`}
+          >
+            {activeTab === 'hardware' && (
+              <span className="absolute top-0 left-4 right-4 h-[3px] bg-[#F4B400] rounded-b" />
+            )}
+            <Bot className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] tracking-tight whitespace-nowrap">Arm & USB</span>
           </button>
 
           <button
@@ -309,10 +346,10 @@ export default function App() {
             }`}
           >
             {activeTab === 'setup' && (
-              <span className="absolute top-0 left-6 right-6 h-[3px] bg-[#F4B400] rounded-b" />
+              <span className="absolute top-0 left-4 right-4 h-[3px] bg-[#F4B400] rounded-b" />
             )}
             <SlidersHorizontal className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] tracking-tight">USB & Setup</span>
+            <span className="text-[11px] tracking-tight whitespace-nowrap">Setup</span>
           </button>
         </div>
       </nav>

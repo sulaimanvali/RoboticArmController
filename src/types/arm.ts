@@ -116,4 +116,4 @@ export interface ArmSequence {
 
 export type ConnectionMode = 'disconnected' | 'usb' | 'practice';
 
-export type AppTab = 'control' | 'sequences' | 'setup';
+export type AppTab = 'control' | 'sequences' | 'hardware' | 'setup';

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sulaimanvali.roboticarmcontroller",
+      "sha256_cert_fingerprints": [
+        "08:DF:F2:3F:B0:2E:0F:F8:94:08:03:5B:BD:24:31:6A:C3:D0:5D:10:6E:13:73:27:BC:B5:1F:7F:5D:62:00:89"
+      ]
+    }
+  }
+]
